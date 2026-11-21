@@ -2,7 +2,7 @@
   "name": "antigravity-enhancer",
   "displayName": "Antigravity Enhancer",
   "description": "Essential UX enhancements and native workflow patches for Google Antigravity IDE: instant clipboard paste, seamless cross-workspace switching, conversation forking, workspace chat tabs, auto-submit permission prompts, and notification focus.",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "publisher": "dangphuc2470",
   "author": {
     "name": "dangphuc2470",
@@ -127,6 +127,42 @@
         "command": "antigravity-enhancer.createSnapshot",
         "category": "Antigravity Enhancer",
         "title": "Snapshot Conversation Index"
+      },
+      {
+        "command": "antigravity.startRemoteControl",
+        "category": "Antigravity Remote",
+        "title": "Start Remote Control Server",
+        "icon": "$(broadcast)"
+      },
+      {
+        "command": "antigravity.stopRemoteControl",
+        "category": "Antigravity Remote",
+        "title": "Stop Remote Control Server"
+      },
+      {
+        "command": "antigravity.restartRemoteControl",
+        "category": "Antigravity Remote",
+        "title": "Restart Remote Control Server"
+      },
+      {
+        "command": "antigravity.remoteControlMenu",
+        "category": "Antigravity Remote",
+        "title": "Remote Control Options..."
+      },
+      {
+        "command": "antigravity.showRemoteQr",
+        "category": "Antigravity Remote",
+        "title": "Show Remote Control QR Code"
+      },
+      {
+        "command": "antigravity.copyRemoteUrl",
+        "category": "Antigravity Remote",
+        "title": "Copy Remote Control URL"
+      },
+      {
+        "command": "antigravity.openRemoteBrowser",
+        "category": "Antigravity Remote",
+        "title": "Open Remote Control in Browser"
       }
     ],
     "viewsContainers": {
@@ -222,6 +258,21 @@
           "type": "boolean",
           "default": false,
           "description": "Automatically close the editor tab after launching the file with the external application."
+        },
+        "antigravity-enhancer.remoteControl.port": {
+          "type": "number",
+          "default": 3928,
+          "description": "Local HTTP port for Antigravity Remote Control Server."
+        },
+        "antigravity-enhancer.remoteControl.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically start Remote Control Server when IDE starts."
+        },
+        "antigravity-enhancer.remoteControl.cloudflaredPath": {
+          "type": "string",
+          "default": "",
+          "description": "Custom path to cloudflared.exe binary (defaults to auto-detecting D:\\Project\\Streamio\\cloudflared.exe or PATH)."
         }
       }
     }
