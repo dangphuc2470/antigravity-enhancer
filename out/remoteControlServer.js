@@ -397,6 +397,11 @@ class RemoteControlServer {
         const queryToken = parsedUrl.searchParams.get('token');
         const authHeader = req.headers['authorization'];
         const reqToken = queryToken || (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
+        if (pathname === '/favicon.ico') {
+            res.writeHead(204);
+            res.end();
+            return;
+        }
         // Serve root SPA HTML (token validation done in frontend via script / URL query)
         if (pathname === '/' || pathname === '/index.html') {
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -1325,7 +1330,7 @@ class RemoteControlServer {
 
                 if (step.type === 'USER_INPUT') {
                     // Strip internal tags like <USER_REQUEST>
-                    let clean = (step.content || '').replace(/<USER_REQUEST>|<\/USER_REQUEST>/g, '').trim();
+                    let clean = (step.content || '').split('<USER_REQUEST>').join('').split('</USER_REQUEST>').join('').trim();
                     card.innerText = clean;
                 } else {
                     let html = '<div class="assistant-header"><span>Step #' + step.step_index + '</span></div>';
@@ -1379,16 +1384,16 @@ class RemoteControlServer {
             const B1 = String.fromCharCode(96);
             // Triple backtick blocks
             if (out.indexOf(B3) !== -1) {
-                out = out.split(B3).map((chunk, i) => i % 2 === 1 ? '<pre><code>' + chunk.replace(/^[a-zA-Z0-9_-]*\n/, '') + '</code></pre>' : chunk).join('');
+                out = out.split(B3).map((chunk, i) => i % 2 === 1 ? '<pre><code>' + chunk.replace(new RegExp('^[a-zA-Z0-9_-]*\\n'), '') + '</code></pre>' : chunk).join('');
             }
             // Single backtick inline code
             if (out.indexOf(B1) !== -1) {
                 out = out.split(B1).map((chunk, i) => i % 2 === 1 ? '<code>' + chunk + '</code>' : chunk).join('');
             }
             // Bold
-            out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            out = out.replace(new RegExp('\\*\\*([^*]+)\\*\\*', 'g'), '<strong>$1</strong>');
             // Line breaks
-            out = out.replace(/\n/g, '<br>');
+            out = out.split(String.fromCharCode(10)).join('<br>');
             return out;
         }
 
