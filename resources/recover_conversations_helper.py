@@ -16,6 +16,7 @@ import json
 import re
 import time
 import platform
+import subprocess
 from urllib.parse import quote, unquote, urlparse
 
 _SYSTEM = platform.system()
@@ -584,6 +585,79 @@ def _collect_all_conversations():
             pass
     return catalog
 
+
+_UUID_BYTES_RE = re.compile(rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def get_parent_ref_cascade_id(db_path):
+    if not db_path or not db_path.lower().endswith(".db") or not os.path.isfile(db_path):
+        return None
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)
+        tbl = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='parent_references'"
+        ).fetchone()
+        if not tbl:
+            return None
+        row = conn.execute("SELECT * FROM parent_references LIMIT 1").fetchone()
+        if row and len(row) >= 2:
+            blob = row[1]
+            if isinstance(blob, memoryview):
+                blob = blob.tobytes()
+            if isinstance(blob, (bytes, bytearray)):
+                uuids = _UUID_BYTES_RE.findall(blob)
+                if len(uuids) >= 2:
+                    return uuids[1].decode("utf-8", errors="ignore")
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            conn.close()
+    return None
+
+
+def deduplicate_branch_conversations(conv_catalog, existing_titles=None):
+    if not conv_catalog:
+        return conv_catalog
+    existing_titles = existing_titles or {}
+    groups = {}
+    for cid, path in conv_catalog.items():
+        if not path.lower().endswith(".db"):
+            continue
+        ref_cid = get_parent_ref_cascade_id(path)
+        if not ref_cid:
+            continue
+        title = existing_titles.get(cid)
+        if not title or title.startswith("Conversation "):
+            prompt = extract_prompt_from_conversation_db(path)
+            title = format_prompt_title(prompt) if prompt else None
+        if not title:
+            continue
+        groups.setdefault((ref_cid, title), []).append(cid)
+
+    to_drop = set()
+    for (ref_cid, _), cids in groups.items():
+        if len(cids) <= 1:
+            continue
+        if ref_cid in cids:
+            keeper = ref_cid
+        else:
+            keeper = max(
+                cids,
+                key=lambda c: (
+                    os.path.getsize(conv_catalog[c]) if os.path.exists(conv_catalog[c]) else 0,
+                    os.path.getmtime(conv_catalog[c]) if os.path.exists(conv_catalog[c]) else 0,
+                ),
+            )
+        for c in cids:
+            if c != keeper:
+                to_drop.add(c)
+
+    if not to_drop:
+        return conv_catalog
+    return {cid: path for cid, path in conv_catalog.items() if cid not in to_drop}
+
 def write_index_to_database(db_path, encoded_value):
     conn = sqlite3.connect(db_path, timeout=5.0)
     cur = conn.cursor()
@@ -651,7 +725,7 @@ def do_snapshot():
 
 def do_check():
     existing_titles, existing_inner = extract_existing_metadata_from_paths(DB_PATHS)
-    conv_catalog = _collect_all_conversations()
+    conv_catalog = deduplicate_branch_conversations(_collect_all_conversations(), existing_titles)
 
     indexed_ids = set(existing_inner.keys())
     disk_ids = set(conv_catalog.keys())
@@ -688,7 +762,7 @@ def do_sync_missing():
         print(json.dumps({"success": False, "error": "No state.vscdb found"}))
         return
     existing_titles, existing_inner = extract_existing_metadata_from_paths(DB_PATHS)
-    conv_catalog = _collect_all_conversations()
+    conv_catalog = deduplicate_branch_conversations(_collect_all_conversations(), existing_titles)
 
     indexed_ids = set(existing_inner.keys())
     disk_ids = set(conv_catalog.keys())
@@ -776,6 +850,7 @@ def do_rebuild():
         return
 
     existing_titles, existing_inner = extract_existing_metadata_from_paths(DB_PATHS)
+    conv_catalog = deduplicate_branch_conversations(conv_catalog, existing_titles)
     effective_ts = {cid: get_conversation_effective_timestamp(p) for cid, p in conv_catalog.items()}
     sorted_cids = sorted(conv_catalog.keys(), key=lambda cid: (effective_ts[cid][0] or 0), reverse=True)
 
@@ -814,9 +889,88 @@ def do_rebuild():
 
     print(json.dumps({"success": True, "action": "rebuild", "totalCount": len(sorted_cids)}))
 
+def is_antigravity_running():
+    if _SYSTEM == "Windows":
+        for exe_name in ("antigravity.exe", "antigravity ide.exe"):
+            try:
+                res = subprocess.run(
+                    ["tasklist", "/FI", f"IMAGENAME eq {exe_name}"],
+                    capture_output=True, text=True, creationflags=0x08000000
+                )
+                if exe_name in res.stdout.lower():
+                    return True
+            except Exception:
+                pass
+        return False
+    for proc_name in ("antigravity", "Antigravity", "antigravity-ide", "antigravity ide", "Antigravity IDE"):
+        try:
+            res = subprocess.run(["pgrep", "-x", proc_name], capture_output=True, text=True)
+            if res.returncode == 0 and res.stdout.strip():
+                return True
+        except Exception:
+            pass
+    return False
+
+def _write_startup_log(msg):
+    try:
+        log_path = os.path.join(_gemini, "antigravity_startup_recover.log")
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        lines = []
+        if os.path.exists(log_path):
+            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                lines = f.readlines()[-49:]
+        lines.append(f"[{ts}] {msg}\n")
+        with open(log_path, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+    except Exception:
+        pass
+
+def do_startup_recover():
+    if is_antigravity_running():
+        _write_startup_log("skipped: antigravity is already running")
+        print(json.dumps({"success": True, "action": "skipped_running"}))
+        return
+
+    if not DB_PATHS:
+        _write_startup_log("skipped: no state.vscdb found")
+        print(json.dumps({"success": False, "error": "No state.vscdb found"}))
+        return
+
+    existing_titles, existing_inner = extract_existing_metadata_from_paths(DB_PATHS)
+    conv_catalog = deduplicate_branch_conversations(_collect_all_conversations(), existing_titles)
+    indexed_count = len(existing_inner)
+    disk_count = len(conv_catalog)
+    missing_count = sum(1 for cid in conv_catalog if cid not in existing_inner)
+
+    snapshot_count = 0
+    if os.path.exists(SNAPSHOT_INFO_FILE):
+        try:
+            with open(SNAPSHOT_INFO_FILE, "r", encoding="utf-8") as f:
+                snapshot_count = json.load(f).get("count", 0)
+        except Exception:
+            pass
+
+    if indexed_count <= 1 and disk_count >= 3:
+        if os.path.exists(SNAPSHOT_FILE) and snapshot_count >= 2:
+            do_restore_snapshot()
+            do_sync_missing()
+            _write_startup_log(f"restored snapshot ({snapshot_count}) + synced missing (disk={disk_count})")
+            return
+        do_rebuild()
+        _write_startup_log(f"rebuilt index (disk={disk_count})")
+        return
+
+    if missing_count > 0:
+        do_sync_missing()
+        _write_startup_log(f"synced {missing_count} missing conversation(s)")
+        return
+
+    _write_startup_log(f"up_to_date (indexed={indexed_count}, disk={disk_count})")
+    print(json.dumps({"success": True, "action": "up_to_date", "indexedCount": indexed_count}))
+
 def main():
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "Usage: helper.py <snapshot|check|sync-missing|restore-snapshot|rebuild>"}))
+        print(json.dumps({"error": "Usage: helper.py <snapshot|check|sync-missing|restore-snapshot|rebuild|startup-recover>"}))
         sys.exit(1)
 
     cmd = sys.argv[1].lower()
@@ -830,6 +984,8 @@ def main():
         do_restore_snapshot()
     elif cmd == "rebuild":
         do_rebuild()
+    elif cmd == "startup-recover":
+        do_startup_recover()
     else:
         print(json.dumps({"error": f"Unknown command: {cmd}"}))
         sys.exit(1)
