@@ -8,6 +8,7 @@ import { registerExternalOpener } from './externalOpener';
 import { ConversationManagerProvider } from './conversationManager';
 import { ConversationExplorerViewProvider } from './conversationTreeProvider';
 import { TrafficReportPanel } from './trafficReportPanel';
+import { ORIGINAL_GLU_210, PATCHED_GLU_210, ORIGINAL_SNA_210, PATCHED_SNA_210 } from './patches_210';
 import {
     startPeriodicSnapshot,
     checkAndAutoRecoverConversations,
@@ -565,6 +566,13 @@ async function applyFix(silent: boolean = false): Promise<boolean> {
         wbModified = true;
     }
 
+    if (wbContent.includes(PATCHED_GLU_210)) {
+        // already on latest
+    } else if (wbContent.includes(ORIGINAL_GLU_210)) {
+        wbContent = wbContent.replace(ORIGINAL_GLU_210, () => PATCHED_GLU_210);
+        wbModified = true;
+    }
+
     // Module 8: Auto-Submit Permission Dialogs
     if (wbContent.includes(ORIGINAL_PERMISSION_SUBMIT)) {
         wbContent = wbContent.replace(ORIGINAL_PERMISSION_SUBMIT, () => PATCHED_PERMISSION_SUBMIT);
@@ -658,6 +666,13 @@ async function applyFix(silent: boolean = false): Promise<boolean> {
         // already on latest
     } else if (wbContent.includes(ORIGINAL_SNA)) {
         wbContent = wbContent.replace(ORIGINAL_SNA, () => PATCHED_SNA);
+        wbModified = true;
+    }
+
+    if (wbContent.includes(PATCHED_SNA_210)) {
+        // already on latest
+    } else if (wbContent.includes(ORIGINAL_SNA_210)) {
+        wbContent = wbContent.replace(ORIGINAL_SNA_210, () => PATCHED_SNA_210);
         wbModified = true;
     }
 
@@ -849,6 +864,10 @@ async function removeFix(): Promise<boolean> {
         try {
             let wbContent = fs.readFileSync(wbPath, 'utf8');
             let modified = false;
+            if (wbContent.includes(PATCHED_GLU_210)) {
+                wbContent = wbContent.replace(PATCHED_GLU_210, () => ORIGINAL_GLU_210);
+                modified = true;
+            }
             if (wbContent.includes(PATCHED_HHU)) {
                 wbContent = wbContent.replace(PATCHED_HHU, () => ORIGINAL_HHU);
                 modified = true;
@@ -919,6 +938,10 @@ async function removeFix(): Promise<boolean> {
             }
             if (wbContent.includes(PATCHED_SNA)) {
                 wbContent = wbContent.replace(PATCHED_SNA, () => ORIGINAL_SNA);
+                modified = true;
+            }
+            if (wbContent.includes(PATCHED_SNA_210)) {
+                wbContent = wbContent.replace(PATCHED_SNA_210, () => ORIGINAL_SNA_210);
                 modified = true;
             }
             if (wbContent.includes(PATCHED_SNOOZE_V2)) {
@@ -1248,7 +1271,7 @@ export function activate(context: vscode.ExtensionContext) {
             if (wbContent.includes(OLD_BZT_TYPO) || wbContent.includes(OLD_V9_PATCHED_HHU) || wbContent.includes(OLD_V8_PATCHED_HHU) || wbContent.includes(OLD_V7_PATCHED_HHU) || wbContent.includes(OLD_V6_PATCHED_HHU) || wbContent.includes(OLD_V5_PATCHED_HHU) || wbContent.includes(OLD_MAC_V1_5_1_PATCHED_HHU) || wbContent.includes(OLD_V4_PATCHED_HHU) || wbContent.includes(OLD_V3_PATCHED_HHU) || wbContent.includes(OLD_V2_PATCHED_HHU) || wbContent.includes(OLD_V1_PATCHED_HHU) || (!wbContent.includes(PATCHED_HHU) && wbContent.includes(ORIGINAL_HHU)) || (!wbContent.includes(PATCHED_UXU) && wbContent.includes(ORIGINAL_UXU)) || wbContent.includes(ORIGINAL_B3U) || wbContent.includes(OLD_V2_PATCHED_V7U) || wbContent.includes(OLD_V1_PATCHED_V7U) || (!wbContent.includes(PATCHED_V7U) && wbContent.includes(ORIGINAL_V7U))) {
                 needsPatch = true;
             }
-            if ((!wbContent.includes(PATCHED_SMART_FOCUS_TARGET) && (wbContent.includes(OLD_SMART_FOCUS_TARGET_V5) || wbContent.includes(OLD_SMART_FOCUS_TARGET_V4) || wbContent.includes(OLD_SMART_FOCUS_TARGET_V3) || wbContent.includes(OLD_SMART_FOCUS_TARGET_V2) || wbContent.includes(OLD_SMART_FOCUS_TARGET) || (wbContent.includes(ORIGINAL_SMART_FOCUS_TARGET) && !wbContent.includes('smartFocusConversation')))) || (!wbContent.includes(PATCHED_SNA) && wbContent.includes(ORIGINAL_SNA)) || (!wbContent.includes(PATCHED_SNOOZE_V2) && (wbContent.includes(OLD_SNOOZE_V4) || wbContent.includes(OLD_SNOOZE_V3) || wbContent.includes(OLD_SNOOZE_V2) || (wbContent.includes(ORIGINAL_SNOOZE_V2) && !wbContent.includes('smartFocusConversation')))) || wbContent.includes(ORIGINAL_SET_CASCADE_ID)) {
+            if ((!wbContent.includes(PATCHED_SMART_FOCUS_TARGET) && (wbContent.includes(OLD_SMART_FOCUS_TARGET_V5) || wbContent.includes(OLD_SMART_FOCUS_TARGET_V4) || wbContent.includes(OLD_SMART_FOCUS_TARGET_V3) || wbContent.includes(OLD_SMART_FOCUS_TARGET_V2) || wbContent.includes(OLD_SMART_FOCUS_TARGET) || (wbContent.includes(ORIGINAL_SMART_FOCUS_TARGET) && !wbContent.includes('smartFocusConversation')))) || (!wbContent.includes(PATCHED_SNA) && wbContent.includes(ORIGINAL_SNA)) || (!wbContent.includes(PATCHED_SNA_210) && wbContent.includes(ORIGINAL_SNA_210)) || (!wbContent.includes(PATCHED_GLU_210) && wbContent.includes(ORIGINAL_GLU_210)) || (!wbContent.includes(PATCHED_SNOOZE_V2) && (wbContent.includes(OLD_SNOOZE_V4) || wbContent.includes(OLD_SNOOZE_V3) || wbContent.includes(OLD_SNOOZE_V2) || (wbContent.includes(ORIGINAL_SNOOZE_V2) && !wbContent.includes('smartFocusConversation')))) || wbContent.includes(ORIGINAL_SET_CASCADE_ID) || (wbContent.includes(ORIGINAL_SET_CASCADE_ID_V2) && !wbContent.includes('__agi_active_cascade_id'))) {
                 needsPatch = true;
             }
             if (fs.existsSync(mainPath)) {
