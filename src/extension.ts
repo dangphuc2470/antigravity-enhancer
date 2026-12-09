@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
+import * as http from 'http';
 import { registerExternalOpener } from './externalOpener';
 import { ConversationManagerProvider } from './conversationManager';
 import { ConversationExplorerViewProvider } from './conversationTreeProvider';
@@ -115,7 +116,8 @@ const OLD_SMART_FOCUS_TARGET_V2 = 'sn.registerCommand("workbench.action.isAntigr
 const OLD_SMART_FOCUS_TARGET_V3 = 'sn.registerCommand("workbench.action.isAntigravitySnoozed",n=>i.isSnoozed()),sn.registerCommand("workbench.action.smartFocusConversation",(t,e)=>{try{if(e)window.__agi_active_cascade_id=e;t.get(AJ).togglePanelTab?.("conversation",e)}catch{}}),sn.registerCommand("workbench.action.getActiveCascadeId",()=>window.__agi_active_cascade_id||null),sn.registerCommand("workbench.action.getCascadeSummaries",t=>{try{return window.__agi_bridge?.getSummaries?.()||t.get(AJ).trajectorySummariesProvider?.getState?.()?.summaries||{}}catch{return{}}}),sn.registerCommand("workbench.action.openCascadeFromManager",(t,e)=>{try{if(e)window.__agi_active_cascade_id=e;window.__agi_bridge?.openChat?.(e);t.get(AJ).togglePanelTab?.("conversation",e)}catch{}}),sn.registerCommand("workbench.action.renameCascadeFromManager",(t,e,r)=>{try{window.__agi_bridge?.rename?.(e,r)}catch{}}),sn.registerCommand("workbench.action.deleteCascadeFromManager",(t,e)=>{try{window.__agi_bridge?.delete?.(e)}catch{}}),window.addEventListener("agi:open-conversation-manager",()=>{try{e.invokeFunction(r=>r.get(bi).executeCommand("antigravity.openConversationManager"))}catch{}})';
 const OLD_SMART_FOCUS_TARGET_V4 = 'sn.registerCommand("workbench.action.isAntigravitySnoozed",n=>i.isSnoozed()),sn.registerCommand("workbench.action.smartFocusConversation",(t,e)=>{try{if(e)window.__agi_active_cascade_id=e;t.get(AJ).togglePanelTab?.("conversation",e)}catch{}}),sn.registerCommand("workbench.action.getActiveCascadeId",()=>window.__agi_active_cascade_id||null),sn.registerCommand("workbench.action.getCascadeSummaries",t=>{try{return window.__agi_bridge?.getSummaries?.()||t.get(AJ).trajectorySummariesProvider?.getState?.()?.summaries||{}}catch{return{}}}),sn.registerCommand("workbench.action.openCascadeFromManager",(t,e)=>{try{if(e)window.__agi_active_cascade_id=e;window.__agi_bridge?.openChat?.(e);t.get(AJ).togglePanelTab?.("conversation",e)}catch{}}),sn.registerCommand("workbench.action.renameCascadeFromManager",(t,e,r)=>{try{window.__agi_bridge?.rename?.(e,r)}catch{}}),sn.registerCommand("workbench.action.deleteCascadeFromManager",(t,e)=>{try{window.__agi_bridge?.delete?.(e)}catch{}}),sn.registerCommand("workbench.action.forkCascadeFromManager",async(t,e,s)=>{try{let r=await window.__agi_bridge?.fork?.(e,s);if(r){t.get(AJ).togglePanelTab?.("conversation",r);return r}}catch{}}),window.addEventListener("agi:open-conversation-manager",()=>{try{e.invokeFunction(r=>r.get(bi).executeCommand("antigravity.openConversationManager"))}catch{}})';
 const OLD_SMART_FOCUS_TARGET_V5 = `${OLD_SMART_FOCUS_TARGET_V4},sn.registerCommand("workbench.action.sendRemotePrompt",async(t,p)=>{try{if(!p)return!1;let s=String(p).trim(),el=document.querySelector(".antigravity-agent-side-panel [contenteditable='true'],.antigravity-agent-side-panel textarea");if(el){el.focus();if(el.tagName==="TEXTAREA"){el.value=s;el.dispatchEvent(new Event("input",{bubbles:!0}))}else{let r=document.createRange();r.selectNodeContents(el);let sel=window.getSelection();sel?.removeAllRanges();sel?.addRange(r);document.execCommand("insertText",!1,s)}setTimeout(()=>{let b=document.querySelector(".antigravity-agent-side-panel [data-tooltip-id*='input-send-button'],.antigravity-agent-side-panel button:has(.antigravity-icon-arrow_upward)");if(b&&!b.disabled)b.click();else el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",keyCode:13,which:13,bubbles:!0}))},80);return!0}}catch(e){console.error(e)}return!1}),sn.registerCommand("workbench.action.remoteApprove",async t=>{try{let b=document.querySelector(".antigravity-agent-side-panel button.bg-primary,.antigravity-agent-side-panel [data-action='approve']");if(b){b.click();return!0}}catch{}return!1}),sn.registerCommand("workbench.action.remoteCancel",async t=>{try{let b=document.querySelector(".antigravity-agent-side-panel button:has(.antigravity-icon-stop),.antigravity-agent-side-panel [data-tooltip-id*='stop']");if(b){b.click();return!0}}catch{}return!1})`;
-const PATCHED_SMART_FOCUS_TARGET = `${OLD_SMART_FOCUS_TARGET_V5},window.__agi_search_conversations=(q)=>e.invokeFunction(r=>r.get(bi).executeCommand("antigravity.searchConversationContent",q))`;
+const OLD_SMART_FOCUS_TARGET_V6 = `${OLD_SMART_FOCUS_TARGET_V5},window.__agi_search_conversations=(q)=>e.invokeFunction(r=>r.get(bi).executeCommand("antigravity.searchConversationContent",q))`;
+const PATCHED_SMART_FOCUS_TARGET = `${OLD_SMART_FOCUS_TARGET_V6},window.__agi_predict_prompt=(m)=>e.invokeFunction(r=>r.get(bi).executeCommand("antigravity-enhancer.predictNextPrompt",m))`;
 
 const ORIGINAL_SNA = `let f=Ia(),g=Qr(),m=g?.get?.("conversationHistory"),b=g?.get?.("currentWorkspace")?.workspaceUri,y=g?.get?.("sidebarComponent")?.showHostWorkspaceSection??!1,[C,_]=Jwu(),A=me(O=>{_(Z=>{let Y=Z??Vkn;return{...Y,onlyShowFirstFewConvos:{...Y.onlyShowFirstFewConvos,[O]:!(Y.onlyShowFirstFewConvos[O]??!0)}}})},[_]),F=gZe(),T=Ul(f.projectManagementFeature?.projectsStateProvider),D=Re(()=>r&&r.length>0?r:T??gAu,[r,T]),V=u?.trim().toLowerCase()??"",k=Re(()=>t.filter(O=>{let Z=O.summary,Y=!!Z.annotations?.archived,J=Z.trajectoryMetadata?.sourceMetadata?.payload?.case==="sidecar"&&!!Z.trajectoryMetadata.sourceMetadata.payload.value.sidecarId;return!(Y&&!n.includes("archived")||!Y&&n.includes("archived")&&n.length===1||J&&!n.includes("scheduled")||n.includes("unread")&&!TDn(Z,h[O.cascadeId])||V&&!(Z.summary||"").toLowerCase().includes(V))}),[t,n,V,h]),`;
 const PATCHED_SNA = `let f=Ia(),g=Qr(),m=g?.get?.("conversationHistory"),b=g?.get?.("currentWorkspace")?.workspaceUri,y=g?.get?.("sidebarComponent")?.showHostWorkspaceSection??!1,[C,_]=Jwu(),A=me(O=>{_(Z=>{let Y=Z??Vkn;return{...Y,onlyShowFirstFewConvos:{...Y.onlyShowFirstFewConvos,[O]:!(Y.onlyShowFirstFewConvos[O]??!0)}}})},[_]),F=gZe(),T=Ul(f.projectManagementFeature?.projectsStateProvider),D=Re(()=>r&&r.length>0?r:T??gAu,[r,T]),V=u?.trim().normalize("NFC").toLowerCase()??"",[_cMatch,_setCMatch]=We(null);yt(()=>{if(!V){_setCMatch(null);return}let _dead=!1,_tid=setTimeout(()=>{try{let _p=window.__agi_search_conversations?.(V);if(_p&&typeof _p.then==="function"){_p.then(ids=>{if(!_dead)_setCMatch(new Set(Array.isArray(ids)?ids:[]))}).catch(()=>{})}}catch(_){}},120);return()=>{_dead=!0;clearTimeout(_tid)}},[V]);let k=Re(()=>t.filter(O=>{let Z=O.summary,Y=!!Z.annotations?.archived,J=Z.trajectoryMetadata?.sourceMetadata?.payload?.case==="sidecar"&&!!Z.trajectoryMetadata.sourceMetadata.payload.value.sidecarId;return!(Y&&!n.includes("archived")||!Y&&n.includes("archived")&&n.length===1||J&&!n.includes("scheduled")||n.includes("unread")&&!TDn(Z,h[O.cascadeId])||V&&!((Z.summary||"").normalize("NFC").toLowerCase().includes(V)||(_cMatch&&_cMatch.has(O.cascadeId))))}),[t,n,V,h,_cMatch]),`;
@@ -189,6 +191,16 @@ const PATCHED_CQO = 'Cqo=()=>{let{cascadeContext:{events:{setCascadeId:t}},input
 
 const ORIGINAL_SLA = 'queueMicrotask(()=>{if(d)return;let m=r?.get(o);m?(Kla(m.editorStateJson)?Z$(n):(n.setEditorState(n.parseEditorState(m.editorStateJson)),n.dispatchCommand(bSn,void 0)),s?.setMediaAttachments(m.media)):(Z$(n),s?.setMediaAttachments([]))';
 const PATCHED_SLA = 'queueMicrotask(()=>{if(d)return;if(window.__agi_clear_new_chat_draft&&o===cmt){try{r?.delete(o)}catch(_){}window.__agi_clear_new_chat_draft=!1}let m=r?.get(o);m?(Kla(m.editorStateJson)?Z$(n):(n.setEditorState(n.parseEditorState(m.editorStateJson)),n.dispatchCommand(bSn,void 0)),s?.setMediaAttachments(m.media)):(Z$(n),s?.setMediaAttachments([]))';
+
+// ==========================================
+// Module 16: Next-Prompt Ghost Suggestion via 9Router (ag/gemini-4-hydrogen-low)
+// ==========================================
+const ORIGINAL_M16_HOOK = 'let md=bt.get("instantPromptInput"),{userStatus:th}=co(),Xp=md?!th?.cascadeModelConfigData:!1,';
+const OLD_M16_HOOK = 'let md=bt.get("instantPromptInput"),{userStatus:th,cascadeContext:{state:{agentStateProvider:_asp}={}}={}}=co(),Xp=md?!th?.cascadeModelConfigData:!1,[_sug,_setSug]=We(""),_sugR=mt(""),_prevRun=mt(!1),_sugAb=mt(null),_isEmpty=()=>{let e=!0;try{_i.current?.getEditorState()?.read(()=>{e=f1().getTextContent().trim()===""})}catch(_){}return e},_sugInit=(_sugR.current=_sug,yt(()=>{_sugAb.current?.abort(),_sugAb.current=null,_setSug(""),_prevRun.current=!!l},[O]),yt(()=>{let was=_prevRun.current;_prevRun.current=!!l;if(was&&!l&&O){_sugAb.current?.abort();let ac=new AbortController;_sugAb.current=ac;(async()=>{try{let steps=_asp?.getState?.()?.trajectorySlice?.stepsInSlice||[],msgs=[];for(let s of steps.slice(-20)){let sc=s?.step?.case,sv=s?.step?.value;if(sc==="userInput"&&sv?.items){let t=sv.items.map(x=>x?.item?.value||x?.text||"").filter(Boolean).join(" ").trim();if(t)msgs.push({role:"user",content:t.slice(0,500)})}else if(sc==="plannerResponse"){let t=(sv?.modifiedResponse||sv?.response||"").trim();if(t)msgs.push({role:"assistant",content:t.slice(0,800)})}}if(msgs=msgs.slice(-4),msgs.length===0)return;let res=await fetch("http://127.0.0.1:20128/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer sk-e2daa2e15d31ad31-ed50uv-5284637e"},body:JSON.stringify({model:"ag/gemini-4-hydrogen-low",messages:[{role:"system",content:"Predict the user\'s next short follow-up prompt (under 12 words, same language as the user). Return ONLY the prompt text, no quotes, no markdown, no explanation."},...msgs],stream:!1,max_tokens:4096,reasoning_effort:"none"}),signal:ac.signal});if(!res.ok)return;let data=await res.json(),txt=(data?.choices?.[0]?.message?.content||"").replace(/^["\'`]+|["\'`]+$/g,"").trim();txt&&!ac.signal.aborted&&_isEmpty()&&_setSug(txt)}catch(_){}})()}},[l,O]),0),_sugKey=(ev,ed)=>ev?.key==="Tab"&&!ev.shiftKey&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey&&_sugR.current&&_isEmpty()?(ev.preventDefault(),ev.stopPropagation(),(()=>{let txt=_sugR.current;_setSug(""),ed?.update(()=>{let r=f1();r.clear();let p=DM();p.append(cH(txt)),r.append(p),p.selectEnd()})})(),!0):ev?.key==="Escape"&&_sugR.current&&_isEmpty()?(ev.preventDefault(),ev.stopPropagation(),_setSug(""),!0):$i?$i(ev,ed):!1,_sugChg=rf=>{if(_sugR.current)try{rf.read(()=>{f1().getTextContent().trim()!==""&&_setSug("")})}catch(_){}Uc(rf)},';
+const PATCHED_M16_HOOK = 'let md=bt.get("instantPromptInput"),{userStatus:th,cascadeContext:{state:{agentStateProvider:_asp}={}}={}}=co(),Xp=md?!th?.cascadeModelConfigData:!1,[_sug,_setSug]=We(""),_sugR=mt(""),_prevRun=mt(!1),_sugAb=mt(null),_isEmpty=()=>{let e=!0;try{_i.current?.getEditorState()?.read(()=>{e=f1().getTextContent().trim()===""})}catch(_){}return e},_sugInit=(_sugR.current=_sug,yt(()=>{_sugAb.current?.abort(),_sugAb.current=null,_setSug(""),_prevRun.current=!!l},[O]),yt(()=>{let was=_prevRun.current;_prevRun.current=!!l;if(was&&!l&&O){_sugAb.current?.abort();let ac=new AbortController;_sugAb.current=ac;(async()=>{try{let steps=_asp?.getState?.()?.trajectorySlice?.stepsInSlice||[],msgs=[];for(let s of steps.slice(-20)){let sc=s?.step?.case,sv=s?.step?.value;if(sc==="userInput"&&sv?.items){let t=sv.items.map(x=>x?.item?.value||x?.text||"").filter(Boolean).join(" ").trim();if(t)msgs.push({role:"user",content:t.slice(0,500)})}else if(sc==="plannerResponse"){let t=(sv?.modifiedResponse||sv?.response||"").trim();if(t)msgs.push({role:"assistant",content:t.slice(0,800)})}}if(msgs=msgs.slice(-4),msgs.length===0)return;let txt=await window.__agi_predict_prompt?.(msgs);txt&&!ac.signal.aborted&&_isEmpty()&&_setSug(txt)}catch(_){}})()}},[l,O]),0),_sugKey=(ev,ed)=>ev?.key==="Tab"&&!ev.shiftKey&&!ev.ctrlKey&&!ev.altKey&&!ev.metaKey&&_sugR.current&&_isEmpty()?(ev.preventDefault(),ev.stopPropagation(),(()=>{let txt=_sugR.current;_setSug(""),ed?.update(()=>{let r=f1();r.clear();let p=DM();p.append(cH(txt)),r.append(p),p.selectEnd()})})(),!0):ev?.key==="Escape"&&_sugR.current&&_isEmpty()?(ev.preventDefault(),ev.stopPropagation(),_setSug(""),!0):$i?$i(ev,ed):!1,_sugChg=rf=>{if(_sugR.current)try{rf.read(()=>{f1().getTextContent().trim()!==""&&_setSug("")})}catch(_){}Uc(rf)},';
+
+const ORIGINAL_M16_V9N = 'E(v9n,{placeholder:At,handleEnter:_d,initialContent:a,handleKeyDown:$i,forcePlainTextPaste:!0,onEditorChange:Uc,lexicalRef:_i,';
+const PATCHED_M16_V9N = 'E(v9n,{placeholder:_sug?`${_sug}  (Tab)`:At,handleEnter:_d,initialContent:a,handleKeyDown:_sugKey,forcePlainTextPaste:!0,onEditorChange:_sugChg,lexicalRef:_i,';
 
 // Module 0: Silence Integrity / Corrupt Installation Notification
 const ORIGINAL_SHOW_NOTIF = '_showNotification(){const e=this.productService.checksumFailMoreInfoUrl';
@@ -601,9 +613,27 @@ async function applyFix(silent: boolean = false): Promise<boolean> {
         wbModified = true;
     }
 
+    // Module 16: Next-Prompt Ghost Suggestion via 9Router
+    if (wbContent.includes(PATCHED_M16_HOOK)) {
+        // already on latest
+    } else if (wbContent.includes(OLD_M16_HOOK)) {
+        wbContent = wbContent.replace(OLD_M16_HOOK, () => PATCHED_M16_HOOK);
+        wbModified = true;
+    } else if (wbContent.includes(ORIGINAL_M16_HOOK)) {
+        wbContent = wbContent.replace(ORIGINAL_M16_HOOK, () => PATCHED_M16_HOOK);
+        wbModified = true;
+    }
+    if (wbContent.includes(ORIGINAL_M16_V9N)) {
+        wbContent = wbContent.replace(ORIGINAL_M16_V9N, () => PATCHED_M16_V9N);
+        wbModified = true;
+    }
+
     // Module 6: Register smartFocusConversation & active cascade tracking in workbench
     if (wbContent.includes(PATCHED_SMART_FOCUS_TARGET)) {
         // already on latest
+    } else if (wbContent.includes(OLD_SMART_FOCUS_TARGET_V6)) {
+        wbContent = wbContent.replace(OLD_SMART_FOCUS_TARGET_V6, () => PATCHED_SMART_FOCUS_TARGET);
+        wbModified = true;
     } else if (wbContent.includes(OLD_SMART_FOCUS_TARGET_V5)) {
         wbContent = wbContent.replace(OLD_SMART_FOCUS_TARGET_V5, () => PATCHED_SMART_FOCUS_TARGET);
         wbModified = true;
@@ -914,6 +944,14 @@ async function removeFix(): Promise<boolean> {
                 wbContent = wbContent.replace(PATCHED_SLA, () => ORIGINAL_SLA);
                 modified = true;
             }
+            if (wbContent.includes(PATCHED_M16_HOOK)) {
+                wbContent = wbContent.replace(PATCHED_M16_HOOK, () => ORIGINAL_M16_HOOK);
+                modified = true;
+            }
+            if (wbContent.includes(PATCHED_M16_V9N)) {
+                wbContent = wbContent.replace(PATCHED_M16_V9N, () => ORIGINAL_M16_V9N);
+                modified = true;
+            }
             if (wbContent.includes(PATCHED_UXU)) {
                 wbContent = wbContent.replace(PATCHED_UXU, () => ORIGINAL_UXU);
                 modified = true;
@@ -1031,6 +1069,59 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         vscode.commands.registerCommand('antigravity.searchConversationContent', (query: string) => {
             return ConversationManagerProvider.searchConversations(query);
+        }),
+        vscode.commands.registerCommand('antigravity-enhancer.predictNextPrompt', async (msgs: Array<{ role: string; content: string }>) => {
+            if (!Array.isArray(msgs) || msgs.length === 0) return '';
+            const payload = JSON.stringify({
+                model: 'ag/gemini-4-hydrogen-low',
+                messages: [
+                    {
+                        role: 'system',
+                        content: "Predict the user's next short follow-up prompt (under 12 words, same language as the user). Return ONLY the prompt text, no quotes, no markdown, no explanation."
+                    },
+                    ...msgs
+                ],
+                stream: false,
+                max_tokens: 4096,
+                reasoning_effort: 'none'
+            });
+            return new Promise<string>((resolve) => {
+                const req = http.request(
+                    {
+                        hostname: '127.0.0.1',
+                        port: 20128,
+                        path: '/v1/chat/completions',
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Content-Length': Buffer.byteLength(payload),
+                            'Authorization': 'Bearer sk-e2daa2e15d31ad31-ed50uv-5284637e'
+                        },
+                        timeout: 10000
+                    },
+                    (res) => {
+                        let raw = '';
+                        res.setEncoding('utf8');
+                        res.on('data', (chunk) => { raw += chunk; });
+                        res.on('end', () => {
+                            if (res.statusCode !== 200) { resolve(''); return; }
+                            try {
+                                const data = JSON.parse(raw);
+                                const txt = String(data?.choices?.[0]?.message?.content || '')
+                                    .replace(/^["'`]+|["'`]+$/g, '')
+                                    .trim();
+                                resolve(txt);
+                            } catch {
+                                resolve('');
+                            }
+                        });
+                    }
+                );
+                req.on('timeout', () => { req.destroy(); resolve(''); });
+                req.on('error', () => resolve(''));
+                req.write(payload);
+                req.end();
+            });
         }),
         vscode.commands.registerCommand('antigravity-enhancer.openConversationManager', async (folder?: string) => {
             try {
