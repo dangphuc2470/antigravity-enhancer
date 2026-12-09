@@ -868,6 +868,52 @@ export class ConversationManagerProvider {
         }
     }
 
+    private static _searchCacheItems: CachedConversation[] = [];
+    private static _searchCacheMtime = 0;
+
+    public static searchConversations(query: string): string[] {
+        const q = (query || '').trim().normalize('NFC').toLowerCase();
+        if (!q) return [];
+
+        let items: CachedConversation[] = [];
+        if (ConversationManagerProvider.currentInstance?._conversations?.length) {
+            items = ConversationManagerProvider.currentInstance._conversations;
+        } else {
+            try {
+                const st = fs.existsSync(ConversationManagerProvider.CACHE_FILE)
+                    ? fs.statSync(ConversationManagerProvider.CACHE_FILE)
+                    : null;
+                const mtime = st ? st.mtimeMs : 0;
+                if (mtime && mtime === ConversationManagerProvider._searchCacheMtime && ConversationManagerProvider._searchCacheItems.length > 0) {
+                    items = ConversationManagerProvider._searchCacheItems;
+                } else {
+                    items = ConversationManagerProvider.readDiskCache();
+                    ConversationManagerProvider._searchCacheItems = items;
+                    ConversationManagerProvider._searchCacheMtime = mtime;
+                }
+            } catch {
+                items = ConversationManagerProvider.readDiskCache();
+            }
+        }
+
+        const matched: string[] = [];
+        for (const c of items) {
+            const titleMatch = (c.title || '').normalize('NFC').toLowerCase().includes(q);
+            const wsMatch = (c.workspaces || []).some(w => w.toLowerCase().includes(q))
+                || (c.userWorkspaces || []).some(w => w.toLowerCase().includes(q))
+                || (c.rawWorkspaces || []).some(w => w.toLowerCase().includes(q))
+                || (c.workspaces.length === 0 && 'standalone'.includes(q));
+            const noteMatch = (c.notes || '').normalize('NFC').toLowerCase().includes(q);
+            const snippetMatch = (c.firstMessageSnippet || '').normalize('NFC').toLowerCase().includes(q);
+            const contentMatch = (c.searchableContent || '').normalize('NFC').toLowerCase().includes(q);
+            const idMatch = (c.id || '').toLowerCase().includes(q);
+            if (titleMatch || contentMatch || snippetMatch || idMatch || wsMatch || noteMatch) {
+                matched.push(c.id);
+            }
+        }
+        return matched;
+    }
+
     public static readDiskCache(): CachedConversation[] {
         const list: CachedConversation[] = [];
         try {

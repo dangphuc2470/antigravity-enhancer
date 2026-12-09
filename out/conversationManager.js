@@ -833,6 +833,50 @@ class ConversationManagerProvider {
             return false;
         }
     }
+    static searchConversations(query) {
+        const q = (query || '').trim().normalize('NFC').toLowerCase();
+        if (!q)
+            return [];
+        let items = [];
+        if (ConversationManagerProvider.currentInstance?._conversations?.length) {
+            items = ConversationManagerProvider.currentInstance._conversations;
+        }
+        else {
+            try {
+                const st = fs.existsSync(ConversationManagerProvider.CACHE_FILE)
+                    ? fs.statSync(ConversationManagerProvider.CACHE_FILE)
+                    : null;
+                const mtime = st ? st.mtimeMs : 0;
+                if (mtime && mtime === ConversationManagerProvider._searchCacheMtime && ConversationManagerProvider._searchCacheItems.length > 0) {
+                    items = ConversationManagerProvider._searchCacheItems;
+                }
+                else {
+                    items = ConversationManagerProvider.readDiskCache();
+                    ConversationManagerProvider._searchCacheItems = items;
+                    ConversationManagerProvider._searchCacheMtime = mtime;
+                }
+            }
+            catch {
+                items = ConversationManagerProvider.readDiskCache();
+            }
+        }
+        const matched = [];
+        for (const c of items) {
+            const titleMatch = (c.title || '').normalize('NFC').toLowerCase().includes(q);
+            const wsMatch = (c.workspaces || []).some(w => w.toLowerCase().includes(q))
+                || (c.userWorkspaces || []).some(w => w.toLowerCase().includes(q))
+                || (c.rawWorkspaces || []).some(w => w.toLowerCase().includes(q))
+                || (c.workspaces.length === 0 && 'standalone'.includes(q));
+            const noteMatch = (c.notes || '').normalize('NFC').toLowerCase().includes(q);
+            const snippetMatch = (c.firstMessageSnippet || '').normalize('NFC').toLowerCase().includes(q);
+            const contentMatch = (c.searchableContent || '').normalize('NFC').toLowerCase().includes(q);
+            const idMatch = (c.id || '').toLowerCase().includes(q);
+            if (titleMatch || contentMatch || snippetMatch || idMatch || wsMatch || noteMatch) {
+                matched.push(c.id);
+            }
+        }
+        return matched;
+    }
     static readDiskCache() {
         const list = [];
         try {
@@ -4369,3 +4413,5 @@ ConversationManagerProvider.CACHE_VERSION = 9;
 ConversationManagerProvider.CACHE_FILE = path.join(os.homedir(), '.gemini', 'antigravity-ide', 'enhancer_conversations_cache.json');
 ConversationManagerProvider.USER_METADATA_FILE = path.join(os.homedir(), '.gemini', 'antigravity-ide', 'enhancer_user_metadata.json');
 ConversationManagerProvider._detectedPythonBin = null;
+ConversationManagerProvider._searchCacheItems = [];
+ConversationManagerProvider._searchCacheMtime = 0;
